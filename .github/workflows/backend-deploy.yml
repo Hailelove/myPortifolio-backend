@@ -1,61 +1,29 @@
-name: Deploy DemePortfolio Backend to cPanel
+- name: Deploy to cPanel
+  uses: appleboy/ssh-action@v1.0.3
+  with:
+    host: demeportfolio-backend.neyasoft.com
+    username: ${{ secrets.SSH_USERNAME }}
+    password: ${{ secrets.SSH_PASSWORD }}
+    port: ${{ secrets.SSH_PORT }}
+    timeout: 60s
+    command_timeout: 15m
+    script: |
+      set -e
 
-on:
-  push:
-    branches:
-      - main
-    paths:
-      - "src/**"
-      - "prisma/**"
-      - "package.json"
-      - "package-lock.json"
-      - "prisma.config.ts"
-      - "tsconfig.json"
-      - ".github/workflows/backend-deploy.yml"
+      source /home/neyasoam/nodevenv/demeportfolio-backend.neyasoft.com/22/bin/activate
 
-  workflow_dispatch:
+      cd /home/neyasoam/demeportfolio-backend.neyasoft.com
 
-jobs:
-  deploy-backend:
-    name: Deploy Backend
-    runs-on: ubuntu-latest
+      git pull --ff-only origin main
 
-    steps:
-      - name: Deploy to cPanel
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: demeportfolio-backend.neyasoft.com
-          username: ${{ secrets.SSH_USERNAME }}
-          password: ${{ secrets.SSH_PASSWORD }}
-          port: ${{ secrets.SSH_PORT }}
-          script_stop: true
-          script: |
-            set -e
+      npx prisma generate
 
-            echo "Activating Node.js 22..."
-            source /home/neyasoam/nodevenv/demeportfolio-backend.neyasoft.com/22/bin/activate
+      GOMAXPROCS=1 node .build-tools/node_modules/typescript/bin/tsc \
+        --noCheck \
+        --declaration false \
+        --sourceMap false
 
-            echo "Entering existing backend directory..."
-            cd /home/neyasoam/demeportfolio-backend.neyasoft.com
+      mkdir -p tmp
+      touch tmp/restart.txt
 
-            echo "Pulling latest changes..."
-            git pull --ff-only origin main
-
-            echo "Checking Node.js..."
-            node -v
-            npm -v
-
-            echo "Generating Prisma client..."
-            npx prisma generate
-
-            echo "Compiling TypeScript..."
-            GOMAXPROCS=1 node .build-tools/node_modules/typescript/bin/tsc \
-              --noCheck \
-              --declaration false \
-              --sourceMap false
-
-            echo "Restarting application..."
-            mkdir -p tmp
-            touch tmp/restart.txt
-
-            echo "Deployment completed!"
+      echo "Deployment completed successfully!"
