@@ -54,6 +54,7 @@
 // app.use(errorHandler);
 
 // export default app;
+
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -96,4 +97,24 @@ const corsOptions: cors.CorsOptions = {
 
 app.use(helmet());
 app.use(cors(corsOptions));
+
+app.use(express.json());
+app.use(cookieParser());
+
+// Health check
+app.get("/api/health", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "Portfolio API is running",
+  });
+});
+
+// API routes
+app.use("/api/auth", authRoutes);
+app.use("/api/contact", contactRoutes);
+app.use("/api/admin", adminRoutes);
+
+// Error handling must come last
+app.use(errorHandler);
+
 export default app;
