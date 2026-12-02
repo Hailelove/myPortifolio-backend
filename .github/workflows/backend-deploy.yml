@@ -1,56 +1,61 @@
-name: Deploy Backend to cPanel
+name: Deploy DemePortfolio Backend to cPanel
 
 on:
   push:
-    branches: ["main"]
+    branches:
+      - main
     paths:
-      - "Backend/**" # Only triggers when changes are made inside the Backend folder
+      - "src/**"
+      - "prisma/**"
+      - "package.json"
+      - "package-lock.json"
+      - "prisma.config.ts"
+      - "tsconfig.json"
       - ".github/workflows/backend-deploy.yml"
+
+  workflow_dispatch:
 
 jobs:
   deploy-backend:
-    name: Build & Deploy Node.js Backend
+    name: Deploy Backend
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: Backend/package-lock.json
-
-      - name: SSH Remote Commands & Deployment
+      - name: Deploy to cPanel
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.SSH_HOST }}
+          host: demeportfolio-backend.neyasoft.com
           username: ${{ secrets.SSH_USERNAME }}
           password: ${{ secrets.SSH_PASSWORD }}
           port: ${{ secrets.SSH_PORT }}
+          script_stop: true
           script: |
-            # Navigate to your backend directory on cPanel
-            cd public_html/demeportfolio_backend
+            set -e
 
-            echo "Pulling latest changes from GitHub..."
-            git pull origin main
+            echo "Activating Node.js 22..."
+            source /home/neyasoam/nodevenv/demeportfolio-backend.neyasoft.com/22/bin/activate
 
-            echo "Installing dependencies..."
-            npm install
+            echo "Entering existing backend directory..."
+            cd /home/neyasoam/demeportfolio-backend.neyasoft.com
+
+            echo "Pulling latest changes..."
+            git pull --ff-only origin main
+
+            echo "Checking Node.js..."
+            node -v
+            npm -v
 
             echo "Generating Prisma client..."
             npx prisma generate
 
-            echo "Running database migrations (if any)..."
-            npx prisma migrate deploy
+            echo "Compiling TypeScript..."
+            GOMAXPROCS=1 node .build-tools/node_modules/typescript/bin/tsc \
+              --noCheck \
+              --declaration false \
+              --sourceMap false
 
-            echo "Building TypeScript backend..."
-            npm run build
-
-            echo "Restarting cPanel Node.js application..."
+            echo "Restarting application..."
             mkdir -p tmp
             touch tmp/restart.txt
 
-            echo "Backend deployment completed successfully!"
+            echo "Deployment completed!"
